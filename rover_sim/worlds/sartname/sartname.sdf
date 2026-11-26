@@ -1,0 +1,2531 @@
+<?xml version="1.0" ?>
+<!-- ÜRETİLDİ: pist_uret.py + dunya_sablon.sdf. Elle düzenlemeyin; parametreler pist_uret.py başında. -->
+<!-- UGVC-10 şerit test pisti (kaynak: UGV/sartname_parkur.md). Dünya adı "rover_pist" (config/bridge.yaml bu ada bağlı).
+  Tur (merkez hatti): 159.8 m | kose merkez yaricaplari: 3.50, 4.50, 3.00, 3.50 m
+  [VARSAYIM] KENAR_X_M x KENAR_Y_M = 52.0 x 31.0 (merkez hatti dikdortgeni)
+  [VARSAYIM] IC_YARICAP_M = 1.5 (kosede ic cizgi yaricapi), GERI_PAY_M = 2.0
+  [VARSAYIM] GENISLIK_PROFILI = [[(0.0, 4.0)], [(0.0, 4.0), (6.0, 4.0), (16.0, 6.0)], [(0.0, 6.0), (16.0, 6.0), (28.0, 3.0)], [(0.0, 3.0), (10.0, 3.0), (20.0, 4.0)]]
+  [VARSAYIM] genislik cizgi eksenleri arasi olculur
+  [VARSAYIM] CUKURLAR = [(0, 24.0, 0.0), (0, 36.0, 1.2), (1, 19.0, -2.1), (2, 6.0, 1.2), (2, 10.0, -1.2), (2, 35.0, 0.55), (2, 42.0, 0.0), (3, 16.0, -0.4)]
+  [VARSAYIM] GECIS_PAY_M = 0.3 (arac genisligi 0.34 m, UGV ayarlar.json)
+  [VARSAYIM] CIZGISIZ_ARALIKLAR = []
+  [VARSAYIM] ASFALT_RGB = (0.09, 0.09, 0.095), BOYA_RGB = (0.9, 0.9, 0.9), BOYA_KALINLIK_M = 0.002
+  [VARSAYIM] GUNES_YON = (0.15, 0.1, -1.0), GUNES_DIFFUSE = 0.85, ORTAM_ISIK = 0.35
+  [SARTNAME] cizgi 0.08 m, cukur capi 0.6 m, genislik 3.0-6.0 m, donus >= 1.5 m, ilk 15.0 m duz, tur ~160.0 m
+-->
+<sdf version="1.9">
+  <world name="rover_pist">
+    <!-- 1 ms fizik adımı SITL lock_step için gerekli; değiştirmeyin. -->
+    <physics name="1ms" type="ignore">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"></plugin>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"></plugin>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"></plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"></plugin>
+    <plugin filename="gz-sim-magnetometer-system" name="gz::sim::systems::Magnetometer"></plugin>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"></plugin>
+
+    <scene>
+      <ambient>0.35 0.35 0.35 1</ambient>
+      <background>0.7 0.75 0.8 1</background>
+      <shadows>true</shadows>
+      <grid>false</grid>
+      <sky></sky>
+    </scene>
+
+    <!-- Öğle güneşi: tek directional ışık, neredeyse dikey. -->
+    <light type="directional" name="gunes">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 20 0 0 0</pose>
+      <diffuse>0.85 0.85 0.85 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <direction>0.15 0.1 -1</direction>
+    </light>
+
+    <spherical_coordinates>
+      <latitude_deg>-35.3632621</latitude_deg>
+      <longitude_deg>149.1652374</longitude_deg>
+      <elevation>10.0</elevation>
+      <heading_deg>0</heading_deg>
+      <surface_model>EARTH_WGS84</surface_model>
+    </spherical_coordinates>
+
+    <!-- Asfalt zemin. Sürtünme mu=1.0 ÖNEMLİ: mu=100 iken rover takla atıyordu. -->
+    <model name="zemin">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <pose>0 0 -0.05 0 0 0</pose>
+          <geometry><box><size>200 200 0.1</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <pose>0 0 -0.05 0 0 0</pose>
+          <geometry><box><size>200 200 0.1</size></box></geometry>
+          <material>
+            <ambient>0.09 0.09 0.095 1</ambient>
+            <diffuse>0.09 0.09 0.095 1</diffuse>
+            <specular>0.02 0.02 0.02 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Beyaz kenar çizgileri (ince kutular, çarpışma yok). -->
+    <model name="serit_cizgileri">
+      <static>true</static>
+      <link name="link">
+        <visual name="c0">
+          <pose>20.5000 2.0000 0.001 0 0 0.000000</pose>
+          <geometry><box><size>45.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c1">
+          <pose>43.0214 2.0003 0.001 0 0 0.014280</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c2">
+          <pose>43.0642 2.0015 0.001 0 0 0.042840</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c3">
+          <pose>43.1070 2.0040 0.001 0 0 0.071400</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c4">
+          <pose>43.1497 2.0076 0.001 0 0 0.099960</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c5">
+          <pose>43.1922 2.0125 0.001 0 0 0.128520</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c6">
+          <pose>43.2346 2.0186 0.001 0 0 0.157080</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c7">
+          <pose>43.2768 2.0259 0.001 0 0 0.185640</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c8">
+          <pose>43.3188 2.0344 0.001 0 0 0.214199</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c9">
+          <pose>43.3605 2.0441 0.001 0 0 0.242759</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c10">
+          <pose>43.4020 2.0550 0.001 0 0 0.271319</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c11">
+          <pose>43.4431 2.0671 0.001 0 0 0.299879</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c12">
+          <pose>43.4838 2.0803 0.001 0 0 0.328439</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c13">
+          <pose>43.5241 2.0947 0.001 0 0 0.356999</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c14">
+          <pose>43.5641 2.1103 0.001 0 0 0.385559</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c15">
+          <pose>43.6035 2.1269 0.001 0 0 0.414119</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c16">
+          <pose>43.6425 2.1447 0.001 0 0 0.442679</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c17">
+          <pose>43.6809 2.1636 0.001 0 0 0.471239</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c18">
+          <pose>43.7188 2.1836 0.001 0 0 0.499799</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c19">
+          <pose>43.7561 2.2047 0.001 0 0 0.528359</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c20">
+          <pose>43.7928 2.2268 0.001 0 0 0.556919</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c21">
+          <pose>43.8288 2.2500 0.001 0 0 0.585479</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c22">
+          <pose>43.8642 2.2741 0.001 0 0 0.614039</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c23">
+          <pose>43.8988 2.2993 0.001 0 0 0.642598</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c24">
+          <pose>43.9327 2.3255 0.001 0 0 0.671158</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c25">
+          <pose>43.9659 2.3526 0.001 0 0 0.699718</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c26">
+          <pose>43.9983 2.3806 0.001 0 0 0.728278</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c27">
+          <pose>44.0298 2.4096 0.001 0 0 0.756838</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c28">
+          <pose>44.0606 2.4394 0.001 0 0 0.785398</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c29">
+          <pose>44.0904 2.4702 0.001 0 0 0.813958</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c30">
+          <pose>44.1194 2.5017 0.001 0 0 0.842518</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c31">
+          <pose>44.1474 2.5341 0.001 0 0 0.871078</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c32">
+          <pose>44.1745 2.5673 0.001 0 0 0.899638</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c33">
+          <pose>44.2007 2.6012 0.001 0 0 0.928198</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c34">
+          <pose>44.2259 2.6358 0.001 0 0 0.956758</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c35">
+          <pose>44.2500 2.6712 0.001 0 0 0.985318</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c36">
+          <pose>44.2732 2.7072 0.001 0 0 1.013878</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c37">
+          <pose>44.2953 2.7439 0.001 0 0 1.042438</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c38">
+          <pose>44.3164 2.7812 0.001 0 0 1.070997</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c39">
+          <pose>44.3364 2.8191 0.001 0 0 1.099557</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c40">
+          <pose>44.3553 2.8575 0.001 0 0 1.128117</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c41">
+          <pose>44.3731 2.8965 0.001 0 0 1.156677</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c42">
+          <pose>44.3897 2.9359 0.001 0 0 1.185237</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c43">
+          <pose>44.4053 2.9759 0.001 0 0 1.213797</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c44">
+          <pose>44.4197 3.0162 0.001 0 0 1.242357</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c45">
+          <pose>44.4329 3.0569 0.001 0 0 1.270917</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c46">
+          <pose>44.4450 3.0980 0.001 0 0 1.299477</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c47">
+          <pose>44.4559 3.1395 0.001 0 0 1.328037</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c48">
+          <pose>44.4656 3.1812 0.001 0 0 1.356597</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c49">
+          <pose>44.4741 3.2232 0.001 0 0 1.385157</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c50">
+          <pose>44.4814 3.2654 0.001 0 0 1.413717</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c51">
+          <pose>44.4875 3.3078 0.001 0 0 1.442277</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c52">
+          <pose>44.4924 3.3503 0.001 0 0 1.470837</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c53">
+          <pose>44.4960 3.3930 0.001 0 0 1.499396</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c54">
+          <pose>44.4985 3.4358 0.001 0 0 1.527956</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c55">
+          <pose>44.4997 3.4786 0.001 0 0 1.556516</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c56">
+          <pose>44.5000 6.5000 0.001 0 0 1.570796</pose>
+          <geometry><box><size>6.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c57">
+          <pose>44.0000 14.5000 0.001 0 0 1.670465</pose>
+          <geometry><box><size>10.0599 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c58">
+          <pose>43.5000 23.0000 0.001 0 0 1.570796</pose>
+          <geometry><box><size>7.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c59">
+          <pose>43.4998 26.5166 0.001 0 0 1.581858</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c60">
+          <pose>43.4991 26.5498 0.001 0 0 1.603982</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c61">
+          <pose>43.4976 26.5829 0.001 0 0 1.626106</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c62">
+          <pose>43.4954 26.6160 0.001 0 0 1.648230</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c63">
+          <pose>43.4925 26.6491 0.001 0 0 1.670354</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c64">
+          <pose>43.4888 26.6821 0.001 0 0 1.692478</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c65">
+          <pose>43.4844 26.7150 0.001 0 0 1.714602</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c66">
+          <pose>43.4793 26.7477 0.001 0 0 1.736726</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c67">
+          <pose>43.4735 26.7804 0.001 0 0 1.758849</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c68">
+          <pose>43.4669 26.8129 0.001 0 0 1.780973</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c69">
+          <pose>43.4596 26.8453 0.001 0 0 1.803097</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c70">
+          <pose>43.4516 26.8775 0.001 0 0 1.825221</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c71">
+          <pose>43.4429 26.9095 0.001 0 0 1.847345</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c72">
+          <pose>43.4335 26.9414 0.001 0 0 1.869469</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c73">
+          <pose>43.4234 26.9730 0.001 0 0 1.891593</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c74">
+          <pose>43.4126 27.0043 0.001 0 0 1.913717</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c75">
+          <pose>43.4011 27.0355 0.001 0 0 1.935841</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c76">
+          <pose>43.3889 27.0663 0.001 0 0 1.957964</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c77">
+          <pose>43.3760 27.0969 0.001 0 0 1.980088</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c78">
+          <pose>43.3625 27.1272 0.001 0 0 2.002212</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c79">
+          <pose>43.3483 27.1572 0.001 0 0 2.024336</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c80">
+          <pose>43.3334 27.1869 0.001 0 0 2.046460</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c81">
+          <pose>43.3179 27.2162 0.001 0 0 2.068584</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c82">
+          <pose>43.3017 27.2452 0.001 0 0 2.090708</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c83">
+          <pose>43.2849 27.2738 0.001 0 0 2.112832</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c84">
+          <pose>43.2675 27.3020 0.001 0 0 2.134956</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c85">
+          <pose>43.2494 27.3299 0.001 0 0 2.157079</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c86">
+          <pose>43.2308 27.3573 0.001 0 0 2.179203</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c87">
+          <pose>43.2115 27.3843 0.001 0 0 2.201327</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c88">
+          <pose>43.1916 27.4109 0.001 0 0 2.223451</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c89">
+          <pose>43.1712 27.4370 0.001 0 0 2.245575</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c90">
+          <pose>43.1502 27.4627 0.001 0 0 2.267699</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c91">
+          <pose>43.1286 27.4879 0.001 0 0 2.289823</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c92">
+          <pose>43.1065 27.5126 0.001 0 0 2.311947</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c93">
+          <pose>43.0838 27.5369 0.001 0 0 2.334071</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c94">
+          <pose>43.0606 27.5606 0.001 0 0 2.356194</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c95">
+          <pose>43.0369 27.5838 0.001 0 0 2.378318</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c96">
+          <pose>43.0126 27.6065 0.001 0 0 2.400442</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c97">
+          <pose>42.9879 27.6286 0.001 0 0 2.422566</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c98">
+          <pose>42.9627 27.6502 0.001 0 0 2.444690</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c99">
+          <pose>42.9370 27.6712 0.001 0 0 2.466814</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c100">
+          <pose>42.9109 27.6916 0.001 0 0 2.488938</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c101">
+          <pose>42.8843 27.7115 0.001 0 0 2.511062</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c102">
+          <pose>42.8573 27.7308 0.001 0 0 2.533186</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c103">
+          <pose>42.8299 27.7494 0.001 0 0 2.555310</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c104">
+          <pose>42.8020 27.7675 0.001 0 0 2.577433</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c105">
+          <pose>42.7738 27.7849 0.001 0 0 2.599557</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c106">
+          <pose>42.7452 27.8017 0.001 0 0 2.621681</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c107">
+          <pose>42.7162 27.8179 0.001 0 0 2.643805</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c108">
+          <pose>42.6869 27.8334 0.001 0 0 2.665929</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c109">
+          <pose>42.6572 27.8483 0.001 0 0 2.688053</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c110">
+          <pose>42.6272 27.8625 0.001 0 0 2.710177</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c111">
+          <pose>42.5969 27.8760 0.001 0 0 2.732301</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c112">
+          <pose>42.5663 27.8889 0.001 0 0 2.754425</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c113">
+          <pose>42.5355 27.9011 0.001 0 0 2.776548</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c114">
+          <pose>42.5043 27.9126 0.001 0 0 2.798672</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c115">
+          <pose>42.4730 27.9234 0.001 0 0 2.820796</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c116">
+          <pose>42.4414 27.9335 0.001 0 0 2.842920</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c117">
+          <pose>42.4095 27.9429 0.001 0 0 2.865044</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c118">
+          <pose>42.3775 27.9516 0.001 0 0 2.887168</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c119">
+          <pose>42.3453 27.9596 0.001 0 0 2.909292</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c120">
+          <pose>42.3129 27.9669 0.001 0 0 2.931416</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c121">
+          <pose>42.2804 27.9735 0.001 0 0 2.953540</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c122">
+          <pose>42.2477 27.9793 0.001 0 0 2.975663</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c123">
+          <pose>42.2150 27.9844 0.001 0 0 2.997787</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c124">
+          <pose>42.1821 27.9888 0.001 0 0 3.019911</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c125">
+          <pose>42.1491 27.9925 0.001 0 0 3.042035</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c126">
+          <pose>42.1160 27.9954 0.001 0 0 3.064159</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c127">
+          <pose>42.0829 27.9976 0.001 0 0 3.086283</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c128">
+          <pose>42.0498 27.9991 0.001 0 0 3.108407</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c129">
+          <pose>42.0166 27.9998 0.001 0 0 3.130531</pose>
+          <geometry><box><size>0.0432 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c130">
+          <pose>34.0000 28.0000 0.001 0 0 3.141593</pose>
+          <geometry><box><size>16.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c131">
+          <pose>20.0000 28.7500 0.001 0 0 3.017238</pose>
+          <geometry><box><size>12.1034 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c132">
+          <pose>5.7500 29.5000 0.001 0 0 3.141593</pose>
+          <geometry><box><size>16.5100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c133">
+          <pose>-2.5245 29.4996 0.001 0 0 -3.125230</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c134">
+          <pose>-2.5736 29.4980 0.001 0 0 -3.092505</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c135">
+          <pose>-2.6226 29.4948 0.001 0 0 -3.059780</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c136">
+          <pose>-2.6714 29.4900 0.001 0 0 -3.027055</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c137">
+          <pose>-2.7201 29.4836 0.001 0 0 -2.994330</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c138">
+          <pose>-2.7685 29.4756 0.001 0 0 -2.961606</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c139">
+          <pose>-2.8166 29.4660 0.001 0 0 -2.928881</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c140">
+          <pose>-2.8644 29.4549 0.001 0 0 -2.896156</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c141">
+          <pose>-2.9118 29.4421 0.001 0 0 -2.863431</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c142">
+          <pose>-2.9588 29.4279 0.001 0 0 -2.830706</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c143">
+          <pose>-3.0053 29.4121 0.001 0 0 -2.797981</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c144">
+          <pose>-3.0512 29.3948 0.001 0 0 -2.765256</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c145">
+          <pose>-3.0965 29.3761 0.001 0 0 -2.732531</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c146">
+          <pose>-3.1412 29.3558 0.001 0 0 -2.699806</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c147">
+          <pose>-3.1853 29.3341 0.001 0 0 -2.667081</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c148">
+          <pose>-3.2285 29.3110 0.001 0 0 -2.634356</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c149">
+          <pose>-3.2711 29.2864 0.001 0 0 -2.601631</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c150">
+          <pose>-3.3127 29.2605 0.001 0 0 -2.568906</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c151">
+          <pose>-3.3535 29.2332 0.001 0 0 -2.536182</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c152">
+          <pose>-3.3934 29.2047 0.001 0 0 -2.503457</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c153">
+          <pose>-3.4324 29.1748 0.001 0 0 -2.470732</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c154">
+          <pose>-3.4703 29.1436 0.001 0 0 -2.438007</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c155">
+          <pose>-3.5072 29.1113 0.001 0 0 -2.405282</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c156">
+          <pose>-3.5430 29.0777 0.001 0 0 -2.372557</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c157">
+          <pose>-3.5777 29.0430 0.001 0 0 -2.339832</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c158">
+          <pose>-3.6113 29.0072 0.001 0 0 -2.307107</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c159">
+          <pose>-3.6436 28.9703 0.001 0 0 -2.274382</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c160">
+          <pose>-3.6748 28.9324 0.001 0 0 -2.241657</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c161">
+          <pose>-3.7047 28.8934 0.001 0 0 -2.208932</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c162">
+          <pose>-3.7332 28.8535 0.001 0 0 -2.176207</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c163">
+          <pose>-3.7605 28.8127 0.001 0 0 -2.143482</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c164">
+          <pose>-3.7864 28.7711 0.001 0 0 -2.110758</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c165">
+          <pose>-3.8110 28.7285 0.001 0 0 -2.078033</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c166">
+          <pose>-3.8341 28.6853 0.001 0 0 -2.045308</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c167">
+          <pose>-3.8558 28.6412 0.001 0 0 -2.012583</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c168">
+          <pose>-3.8761 28.5965 0.001 0 0 -1.979858</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c169">
+          <pose>-3.8948 28.5512 0.001 0 0 -1.947133</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c170">
+          <pose>-3.9121 28.5053 0.001 0 0 -1.914408</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c171">
+          <pose>-3.9279 28.4588 0.001 0 0 -1.881683</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c172">
+          <pose>-3.9421 28.4118 0.001 0 0 -1.848958</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c173">
+          <pose>-3.9549 28.3644 0.001 0 0 -1.816233</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c174">
+          <pose>-3.9660 28.3166 0.001 0 0 -1.783508</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c175">
+          <pose>-3.9756 28.2685 0.001 0 0 -1.750783</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c176">
+          <pose>-3.9836 28.2201 0.001 0 0 -1.718058</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c177">
+          <pose>-3.9900 28.1714 0.001 0 0 -1.685334</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c178">
+          <pose>-3.9948 28.1226 0.001 0 0 -1.652609</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c179">
+          <pose>-3.9980 28.0736 0.001 0 0 -1.619884</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c180">
+          <pose>-3.9996 28.0245 0.001 0 0 -1.587159</pose>
+          <geometry><box><size>0.0591 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c181">
+          <pose>-4.0000 23.0000 0.001 0 0 -1.570796</pose>
+          <geometry><box><size>10.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c182">
+          <pose>-3.7500 13.0000 0.001 0 0 -1.520838</pose>
+          <geometry><box><size>10.0225 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c183">
+          <pose>-3.5000 5.7500 0.001 0 0 -1.570796</pose>
+          <geometry><box><size>4.5100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c184">
+          <pose>-3.4997 3.4786 0.001 0 0 -1.556516</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c185">
+          <pose>-3.4985 3.4358 0.001 0 0 -1.527956</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c186">
+          <pose>-3.4960 3.3930 0.001 0 0 -1.499396</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c187">
+          <pose>-3.4924 3.3503 0.001 0 0 -1.470837</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c188">
+          <pose>-3.4875 3.3078 0.001 0 0 -1.442277</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c189">
+          <pose>-3.4814 3.2654 0.001 0 0 -1.413717</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c190">
+          <pose>-3.4741 3.2232 0.001 0 0 -1.385157</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c191">
+          <pose>-3.4656 3.1812 0.001 0 0 -1.356597</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c192">
+          <pose>-3.4559 3.1395 0.001 0 0 -1.328037</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c193">
+          <pose>-3.4450 3.0980 0.001 0 0 -1.299477</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c194">
+          <pose>-3.4329 3.0569 0.001 0 0 -1.270917</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c195">
+          <pose>-3.4197 3.0162 0.001 0 0 -1.242357</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c196">
+          <pose>-3.4053 2.9759 0.001 0 0 -1.213797</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c197">
+          <pose>-3.3897 2.9359 0.001 0 0 -1.185237</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c198">
+          <pose>-3.3731 2.8965 0.001 0 0 -1.156677</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c199">
+          <pose>-3.3553 2.8575 0.001 0 0 -1.128117</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c200">
+          <pose>-3.3364 2.8191 0.001 0 0 -1.099557</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c201">
+          <pose>-3.3164 2.7812 0.001 0 0 -1.070997</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c202">
+          <pose>-3.2953 2.7439 0.001 0 0 -1.042438</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c203">
+          <pose>-3.2732 2.7072 0.001 0 0 -1.013878</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c204">
+          <pose>-3.2500 2.6712 0.001 0 0 -0.985318</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c205">
+          <pose>-3.2259 2.6358 0.001 0 0 -0.956758</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c206">
+          <pose>-3.2007 2.6012 0.001 0 0 -0.928198</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c207">
+          <pose>-3.1745 2.5673 0.001 0 0 -0.899638</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c208">
+          <pose>-3.1474 2.5341 0.001 0 0 -0.871078</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c209">
+          <pose>-3.1194 2.5017 0.001 0 0 -0.842518</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c210">
+          <pose>-3.0904 2.4702 0.001 0 0 -0.813958</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c211">
+          <pose>-3.0606 2.4394 0.001 0 0 -0.785398</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c212">
+          <pose>-3.0298 2.4096 0.001 0 0 -0.756838</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c213">
+          <pose>-2.9983 2.3806 0.001 0 0 -0.728278</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c214">
+          <pose>-2.9659 2.3526 0.001 0 0 -0.699718</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c215">
+          <pose>-2.9327 2.3255 0.001 0 0 -0.671158</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c216">
+          <pose>-2.8988 2.2993 0.001 0 0 -0.642598</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c217">
+          <pose>-2.8642 2.2741 0.001 0 0 -0.614039</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c218">
+          <pose>-2.8288 2.2500 0.001 0 0 -0.585479</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c219">
+          <pose>-2.7928 2.2268 0.001 0 0 -0.556919</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c220">
+          <pose>-2.7561 2.2047 0.001 0 0 -0.528359</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c221">
+          <pose>-2.7188 2.1836 0.001 0 0 -0.499799</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c222">
+          <pose>-2.6809 2.1636 0.001 0 0 -0.471239</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c223">
+          <pose>-2.6425 2.1447 0.001 0 0 -0.442679</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c224">
+          <pose>-2.6035 2.1269 0.001 0 0 -0.414119</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c225">
+          <pose>-2.5641 2.1103 0.001 0 0 -0.385559</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c226">
+          <pose>-2.5241 2.0947 0.001 0 0 -0.356999</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c227">
+          <pose>-2.4838 2.0803 0.001 0 0 -0.328439</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c228">
+          <pose>-2.4431 2.0671 0.001 0 0 -0.299879</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c229">
+          <pose>-2.4020 2.0550 0.001 0 0 -0.271319</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c230">
+          <pose>-2.3605 2.0441 0.001 0 0 -0.242759</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c231">
+          <pose>-2.3188 2.0344 0.001 0 0 -0.214199</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c232">
+          <pose>-2.2768 2.0259 0.001 0 0 -0.185640</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c233">
+          <pose>-2.2346 2.0186 0.001 0 0 -0.157080</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c234">
+          <pose>-2.1922 2.0125 0.001 0 0 -0.128520</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c235">
+          <pose>-2.1497 2.0076 0.001 0 0 -0.099960</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c236">
+          <pose>-2.1070 2.0040 0.001 0 0 -0.071400</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c237">
+          <pose>-2.0642 2.0015 0.001 0 0 -0.042840</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c238">
+          <pose>-2.0214 2.0003 0.001 0 0 -0.014280</pose>
+          <geometry><box><size>0.0528 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c239">
+          <pose>20.5000 -2.0000 0.001 0 0 0.000000</pose>
+          <geometry><box><size>45.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c240">
+          <pose>43.0785 -1.9989 0.001 0 0 0.014280</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c241">
+          <pose>43.2355 -1.9944 0.001 0 0 0.042840</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c242">
+          <pose>43.3923 -1.9854 0.001 0 0 0.071400</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c243">
+          <pose>43.5488 -1.9720 0.001 0 0 0.099960</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c244">
+          <pose>43.7048 -1.9541 0.001 0 0 0.128520</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c245">
+          <pose>43.8603 -1.9317 0.001 0 0 0.157080</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c246">
+          <pose>44.0151 -1.9050 0.001 0 0 0.185640</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c247">
+          <pose>44.1690 -1.8738 0.001 0 0 0.214199</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c248">
+          <pose>44.3220 -1.8382 0.001 0 0 0.242759</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c249">
+          <pose>44.4739 -1.7983 0.001 0 0 0.271319</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c250">
+          <pose>44.6246 -1.7540 0.001 0 0 0.299879</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c251">
+          <pose>44.7739 -1.7055 0.001 0 0 0.328439</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c252">
+          <pose>44.9219 -1.6527 0.001 0 0 0.356999</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c253">
+          <pose>45.0682 -1.5957 0.001 0 0 0.385559</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c254">
+          <pose>45.2129 -1.5346 0.001 0 0 0.414119</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c255">
+          <pose>45.3557 -1.4693 0.001 0 0 0.442679</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c256">
+          <pose>45.4967 -1.4000 0.001 0 0 0.471239</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c257">
+          <pose>45.6356 -1.3267 0.001 0 0 0.499799</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c258">
+          <pose>45.7724 -1.2495 0.001 0 0 0.528359</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c259">
+          <pose>45.9069 -1.1684 0.001 0 0 0.556919</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c260">
+          <pose>46.0390 -1.0835 0.001 0 0 0.585479</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c261">
+          <pose>46.1686 -0.9948 0.001 0 0 0.614039</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c262">
+          <pose>46.2957 -0.9025 0.001 0 0 0.642598</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c263">
+          <pose>46.4201 -0.8066 0.001 0 0 0.671158</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c264">
+          <pose>46.5417 -0.7072 0.001 0 0 0.699718</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c265">
+          <pose>46.6603 -0.6043 0.001 0 0 0.728278</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c266">
+          <pose>46.7761 -0.4982 0.001 0 0 0.756838</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c267">
+          <pose>46.8887 -0.3887 0.001 0 0 0.785398</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c268">
+          <pose>46.9982 -0.2761 0.001 0 0 0.813958</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c269">
+          <pose>47.1043 -0.1603 0.001 0 0 0.842518</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c270">
+          <pose>47.2072 -0.0417 0.001 0 0 0.871078</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c271">
+          <pose>47.3066 0.0799 0.001 0 0 0.899638</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c272">
+          <pose>47.4025 0.2043 0.001 0 0 0.928198</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c273">
+          <pose>47.4948 0.3314 0.001 0 0 0.956758</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c274">
+          <pose>47.5835 0.4610 0.001 0 0 0.985318</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c275">
+          <pose>47.6684 0.5931 0.001 0 0 1.013878</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c276">
+          <pose>47.7495 0.7276 0.001 0 0 1.042438</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c277">
+          <pose>47.8267 0.8644 0.001 0 0 1.070997</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c278">
+          <pose>47.9000 1.0033 0.001 0 0 1.099557</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c279">
+          <pose>47.9693 1.1443 0.001 0 0 1.128117</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c280">
+          <pose>48.0346 1.2871 0.001 0 0 1.156677</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c281">
+          <pose>48.0957 1.4318 0.001 0 0 1.185237</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c282">
+          <pose>48.1527 1.5781 0.001 0 0 1.213797</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c283">
+          <pose>48.2055 1.7261 0.001 0 0 1.242357</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c284">
+          <pose>48.2540 1.8754 0.001 0 0 1.270917</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c285">
+          <pose>48.2983 2.0261 0.001 0 0 1.299477</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c286">
+          <pose>48.3382 2.1780 0.001 0 0 1.328037</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c287">
+          <pose>48.3738 2.3310 0.001 0 0 1.356597</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c288">
+          <pose>48.4050 2.4849 0.001 0 0 1.385157</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c289">
+          <pose>48.4317 2.6397 0.001 0 0 1.413717</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c290">
+          <pose>48.4541 2.7952 0.001 0 0 1.442277</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c291">
+          <pose>48.4720 2.9512 0.001 0 0 1.470837</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c292">
+          <pose>48.4854 3.1077 0.001 0 0 1.499396</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c293">
+          <pose>48.4944 3.2645 0.001 0 0 1.527956</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c294">
+          <pose>48.4989 3.4215 0.001 0 0 1.556516</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c295">
+          <pose>48.5000 6.5000 0.001 0 0 1.570796</pose>
+          <geometry><box><size>6.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c296">
+          <pose>49.0000 14.5000 0.001 0 0 1.471128</pose>
+          <geometry><box><size>10.0599 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c297">
+          <pose>49.5000 23.0000 0.001 0 0 1.570796</pose>
+          <geometry><box><size>7.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c298">
+          <pose>49.4991 26.5830 0.001 0 0 1.581858</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c299">
+          <pose>49.4954 26.7488 0.001 0 0 1.603982</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c300">
+          <pose>49.4881 26.9146 0.001 0 0 1.626106</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c301">
+          <pose>49.4771 27.0801 0.001 0 0 1.648230</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c302">
+          <pose>49.4624 27.2454 0.001 0 0 1.670354</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c303">
+          <pose>49.4441 27.4103 0.001 0 0 1.692478</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c304">
+          <pose>49.4221 27.5748 0.001 0 0 1.714602</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c305">
+          <pose>49.3965 27.7387 0.001 0 0 1.736726</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c306">
+          <pose>49.3673 27.9020 0.001 0 0 1.758849</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c307">
+          <pose>49.3345 28.0647 0.001 0 0 1.780973</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c308">
+          <pose>49.2981 28.2265 0.001 0 0 1.803097</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c309">
+          <pose>49.2581 28.3875 0.001 0 0 1.825221</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c310">
+          <pose>49.2146 28.5477 0.001 0 0 1.847345</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c311">
+          <pose>49.1675 28.7068 0.001 0 0 1.869469</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c312">
+          <pose>49.1169 28.8648 0.001 0 0 1.891593</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c313">
+          <pose>49.0629 29.0216 0.001 0 0 1.913717</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c314">
+          <pose>49.0054 29.1773 0.001 0 0 1.935841</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c315">
+          <pose>48.9444 29.3316 0.001 0 0 1.957964</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c316">
+          <pose>48.8801 29.4845 0.001 0 0 1.980088</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c317">
+          <pose>48.8124 29.6360 0.001 0 0 2.002212</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c318">
+          <pose>48.7414 29.7859 0.001 0 0 2.024336</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c319">
+          <pose>48.6670 29.9343 0.001 0 0 2.046460</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c320">
+          <pose>48.5894 30.0809 0.001 0 0 2.068584</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c321">
+          <pose>48.5086 30.2258 0.001 0 0 2.090708</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c322">
+          <pose>48.4246 30.3689 0.001 0 0 2.112832</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c323">
+          <pose>48.3374 30.5100 0.001 0 0 2.134956</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c324">
+          <pose>48.2471 30.6493 0.001 0 0 2.157079</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c325">
+          <pose>48.1538 30.7864 0.001 0 0 2.179203</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c326">
+          <pose>48.0575 30.9215 0.001 0 0 2.201327</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c327">
+          <pose>47.9582 31.0545 0.001 0 0 2.223451</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c328">
+          <pose>47.8560 31.1851 0.001 0 0 2.245575</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c329">
+          <pose>47.7509 31.3135 0.001 0 0 2.267699</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c330">
+          <pose>47.6430 31.4396 0.001 0 0 2.289823</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c331">
+          <pose>47.5324 31.5632 0.001 0 0 2.311947</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c332">
+          <pose>47.4190 31.6844 0.001 0 0 2.334071</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c333">
+          <pose>47.3030 31.8030 0.001 0 0 2.356194</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c334">
+          <pose>47.1844 31.9190 0.001 0 0 2.378318</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c335">
+          <pose>47.0632 32.0324 0.001 0 0 2.400442</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c336">
+          <pose>46.9396 32.1430 0.001 0 0 2.422566</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c337">
+          <pose>46.8135 32.2509 0.001 0 0 2.444690</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c338">
+          <pose>46.6851 32.3560 0.001 0 0 2.466814</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c339">
+          <pose>46.5545 32.4582 0.001 0 0 2.488938</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c340">
+          <pose>46.4215 32.5575 0.001 0 0 2.511062</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c341">
+          <pose>46.2864 32.6538 0.001 0 0 2.533186</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c342">
+          <pose>46.1493 32.7471 0.001 0 0 2.555310</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c343">
+          <pose>46.0100 32.8374 0.001 0 0 2.577433</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c344">
+          <pose>45.8689 32.9246 0.001 0 0 2.599557</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c345">
+          <pose>45.7258 33.0086 0.001 0 0 2.621681</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c346">
+          <pose>45.5809 33.0894 0.001 0 0 2.643805</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c347">
+          <pose>45.4343 33.1670 0.001 0 0 2.665929</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c348">
+          <pose>45.2859 33.2414 0.001 0 0 2.688053</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c349">
+          <pose>45.1360 33.3124 0.001 0 0 2.710177</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c350">
+          <pose>44.9845 33.3801 0.001 0 0 2.732301</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c351">
+          <pose>44.8316 33.4444 0.001 0 0 2.754425</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c352">
+          <pose>44.6773 33.5054 0.001 0 0 2.776548</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c353">
+          <pose>44.5216 33.5629 0.001 0 0 2.798672</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c354">
+          <pose>44.3648 33.6169 0.001 0 0 2.820796</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c355">
+          <pose>44.2068 33.6675 0.001 0 0 2.842920</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c356">
+          <pose>44.0477 33.7146 0.001 0 0 2.865044</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c357">
+          <pose>43.8875 33.7581 0.001 0 0 2.887168</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c358">
+          <pose>43.7265 33.7981 0.001 0 0 2.909292</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c359">
+          <pose>43.5647 33.8345 0.001 0 0 2.931416</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c360">
+          <pose>43.4020 33.8673 0.001 0 0 2.953540</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c361">
+          <pose>43.2387 33.8965 0.001 0 0 2.975663</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c362">
+          <pose>43.0748 33.9221 0.001 0 0 2.997787</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c363">
+          <pose>42.9103 33.9441 0.001 0 0 3.019911</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c364">
+          <pose>42.7454 33.9624 0.001 0 0 3.042035</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c365">
+          <pose>42.5801 33.9771 0.001 0 0 3.064159</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c366">
+          <pose>42.4146 33.9881 0.001 0 0 3.086283</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c367">
+          <pose>42.2488 33.9954 0.001 0 0 3.108407</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c368">
+          <pose>42.0830 33.9991 0.001 0 0 3.130531</pose>
+          <geometry><box><size>0.1759 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c369">
+          <pose>34.0000 34.0000 0.001 0 0 3.141593</pose>
+          <geometry><box><size>16.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c370">
+          <pose>20.0000 33.2500 0.001 0 0 -3.017238</pose>
+          <geometry><box><size>12.1034 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c371">
+          <pose>5.7500 32.5000 0.001 0 0 3.141593</pose>
+          <geometry><box><size>16.5100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c372">
+          <pose>-2.5736 32.4988 0.001 0 0 -3.125230</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c373">
+          <pose>-2.7208 32.4940 0.001 0 0 -3.092505</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c374">
+          <pose>-2.8677 32.4843 0.001 0 0 -3.059780</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c375">
+          <pose>-3.0142 32.4699 0.001 0 0 -3.027055</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c376">
+          <pose>-3.1602 32.4507 0.001 0 0 -2.994330</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c377">
+          <pose>-3.3055 32.4267 0.001 0 0 -2.961606</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c378">
+          <pose>-3.4499 32.3980 0.001 0 0 -2.928881</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c379">
+          <pose>-3.5933 32.3646 0.001 0 0 -2.896156</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c380">
+          <pose>-3.7355 32.3264 0.001 0 0 -2.863431</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c381">
+          <pose>-3.8764 32.2837 0.001 0 0 -2.830706</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c382">
+          <pose>-4.0158 32.2364 0.001 0 0 -2.797981</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c383">
+          <pose>-4.1536 32.1845 0.001 0 0 -2.765256</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c384">
+          <pose>-4.2896 32.1282 0.001 0 0 -2.732531</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c385">
+          <pose>-4.4237 32.0674 0.001 0 0 -2.699806</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c386">
+          <pose>-4.5558 32.0023 0.001 0 0 -2.667081</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c387">
+          <pose>-4.6856 31.9329 0.001 0 0 -2.634356</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c388">
+          <pose>-4.8132 31.8593 0.001 0 0 -2.601631</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c389">
+          <pose>-4.9382 31.7815 0.001 0 0 -2.568906</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c390">
+          <pose>-5.0606 31.6997 0.001 0 0 -2.536182</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c391">
+          <pose>-5.1803 31.6140 0.001 0 0 -2.503457</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c392">
+          <pose>-5.2971 31.5243 0.001 0 0 -2.470732</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c393">
+          <pose>-5.4109 31.4309 0.001 0 0 -2.438007</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c394">
+          <pose>-5.5216 31.3338 0.001 0 0 -2.405282</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c395">
+          <pose>-5.6291 31.2332 0.001 0 0 -2.372557</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c396">
+          <pose>-5.7332 31.1291 0.001 0 0 -2.339832</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c397">
+          <pose>-5.8338 31.0216 0.001 0 0 -2.307107</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c398">
+          <pose>-5.9309 30.9109 0.001 0 0 -2.274382</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c399">
+          <pose>-6.0243 30.7971 0.001 0 0 -2.241657</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c400">
+          <pose>-6.1140 30.6803 0.001 0 0 -2.208932</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c401">
+          <pose>-6.1997 30.5606 0.001 0 0 -2.176207</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c402">
+          <pose>-6.2815 30.4382 0.001 0 0 -2.143482</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c403">
+          <pose>-6.3593 30.3132 0.001 0 0 -2.110758</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c404">
+          <pose>-6.4329 30.1856 0.001 0 0 -2.078033</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c405">
+          <pose>-6.5023 30.0558 0.001 0 0 -2.045308</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c406">
+          <pose>-6.5674 29.9237 0.001 0 0 -2.012583</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c407">
+          <pose>-6.6282 29.7896 0.001 0 0 -1.979858</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c408">
+          <pose>-6.6845 29.6536 0.001 0 0 -1.947133</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c409">
+          <pose>-6.7364 29.5158 0.001 0 0 -1.914408</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c410">
+          <pose>-6.7837 29.3764 0.001 0 0 -1.881683</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c411">
+          <pose>-6.8264 29.2355 0.001 0 0 -1.848958</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c412">
+          <pose>-6.8646 29.0933 0.001 0 0 -1.816233</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c413">
+          <pose>-6.8980 28.9499 0.001 0 0 -1.783508</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c414">
+          <pose>-6.9267 28.8055 0.001 0 0 -1.750783</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c415">
+          <pose>-6.9507 28.6602 0.001 0 0 -1.718058</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c416">
+          <pose>-6.9699 28.5142 0.001 0 0 -1.685334</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c417">
+          <pose>-6.9843 28.3677 0.001 0 0 -1.652609</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c418">
+          <pose>-6.9940 28.2208 0.001 0 0 -1.619884</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c419">
+          <pose>-6.9988 28.0736 0.001 0 0 -1.587159</pose>
+          <geometry><box><size>0.1573 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c420">
+          <pose>-7.0000 23.0000 0.001 0 0 -1.570796</pose>
+          <geometry><box><size>10.0100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c421">
+          <pose>-7.2500 13.0000 0.001 0 0 -1.620755</pose>
+          <geometry><box><size>10.0225 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c422">
+          <pose>-7.5000 5.7500 0.001 0 0 -1.570796</pose>
+          <geometry><box><size>4.5100 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c423">
+          <pose>-7.4989 3.4215 0.001 0 0 -1.556516</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c424">
+          <pose>-7.4944 3.2645 0.001 0 0 -1.527956</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c425">
+          <pose>-7.4854 3.1077 0.001 0 0 -1.499396</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c426">
+          <pose>-7.4720 2.9512 0.001 0 0 -1.470837</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c427">
+          <pose>-7.4541 2.7952 0.001 0 0 -1.442277</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c428">
+          <pose>-7.4317 2.6397 0.001 0 0 -1.413717</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c429">
+          <pose>-7.4050 2.4849 0.001 0 0 -1.385157</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c430">
+          <pose>-7.3738 2.3310 0.001 0 0 -1.356597</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c431">
+          <pose>-7.3382 2.1780 0.001 0 0 -1.328037</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c432">
+          <pose>-7.2983 2.0261 0.001 0 0 -1.299477</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c433">
+          <pose>-7.2540 1.8754 0.001 0 0 -1.270917</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c434">
+          <pose>-7.2055 1.7261 0.001 0 0 -1.242357</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c435">
+          <pose>-7.1527 1.5781 0.001 0 0 -1.213797</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c436">
+          <pose>-7.0957 1.4318 0.001 0 0 -1.185237</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c437">
+          <pose>-7.0346 1.2871 0.001 0 0 -1.156677</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c438">
+          <pose>-6.9693 1.1443 0.001 0 0 -1.128117</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c439">
+          <pose>-6.9000 1.0033 0.001 0 0 -1.099557</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c440">
+          <pose>-6.8267 0.8644 0.001 0 0 -1.070997</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c441">
+          <pose>-6.7495 0.7276 0.001 0 0 -1.042438</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c442">
+          <pose>-6.6684 0.5931 0.001 0 0 -1.013878</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c443">
+          <pose>-6.5835 0.4610 0.001 0 0 -0.985318</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c444">
+          <pose>-6.4948 0.3314 0.001 0 0 -0.956758</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c445">
+          <pose>-6.4025 0.2043 0.001 0 0 -0.928198</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c446">
+          <pose>-6.3066 0.0799 0.001 0 0 -0.899638</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c447">
+          <pose>-6.2072 -0.0417 0.001 0 0 -0.871078</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c448">
+          <pose>-6.1043 -0.1603 0.001 0 0 -0.842518</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c449">
+          <pose>-5.9982 -0.2761 0.001 0 0 -0.813958</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c450">
+          <pose>-5.8887 -0.3887 0.001 0 0 -0.785398</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c451">
+          <pose>-5.7761 -0.4982 0.001 0 0 -0.756838</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c452">
+          <pose>-5.6603 -0.6043 0.001 0 0 -0.728278</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c453">
+          <pose>-5.5417 -0.7072 0.001 0 0 -0.699718</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c454">
+          <pose>-5.4201 -0.8066 0.001 0 0 -0.671158</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c455">
+          <pose>-5.2957 -0.9025 0.001 0 0 -0.642598</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c456">
+          <pose>-5.1686 -0.9948 0.001 0 0 -0.614039</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c457">
+          <pose>-5.0390 -1.0835 0.001 0 0 -0.585479</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c458">
+          <pose>-4.9069 -1.1684 0.001 0 0 -0.556919</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c459">
+          <pose>-4.7724 -1.2495 0.001 0 0 -0.528359</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c460">
+          <pose>-4.6356 -1.3267 0.001 0 0 -0.499799</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c461">
+          <pose>-4.4967 -1.4000 0.001 0 0 -0.471239</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c462">
+          <pose>-4.3557 -1.4693 0.001 0 0 -0.442679</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c463">
+          <pose>-4.2129 -1.5346 0.001 0 0 -0.414119</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c464">
+          <pose>-4.0682 -1.5957 0.001 0 0 -0.385559</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c465">
+          <pose>-3.9219 -1.6527 0.001 0 0 -0.356999</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c466">
+          <pose>-3.7739 -1.7055 0.001 0 0 -0.328439</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c467">
+          <pose>-3.6246 -1.7540 0.001 0 0 -0.299879</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c468">
+          <pose>-3.4739 -1.7983 0.001 0 0 -0.271319</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c469">
+          <pose>-3.3220 -1.8382 0.001 0 0 -0.242759</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c470">
+          <pose>-3.1690 -1.8738 0.001 0 0 -0.214199</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c471">
+          <pose>-3.0151 -1.9050 0.001 0 0 -0.185640</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c472">
+          <pose>-2.8603 -1.9317 0.001 0 0 -0.157080</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c473">
+          <pose>-2.7048 -1.9541 0.001 0 0 -0.128520</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c474">
+          <pose>-2.5488 -1.9720 0.001 0 0 -0.099960</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c475">
+          <pose>-2.3923 -1.9854 0.001 0 0 -0.071400</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c476">
+          <pose>-2.2355 -1.9944 0.001 0 0 -0.042840</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="c477">
+          <pose>-2.0785 -1.9989 0.001 0 0 -0.014280</pose>
+          <geometry><box><size>0.1671 0.08 0.002</size></box></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Çukurlar: dolu beyaz daireler (ince silindir, çarpışma yok). -->
+    <model name="cukurlar">
+      <static>true</static>
+      <link name="link">
+        <visual name="cukur0"><!-- serit ortasinda -->
+          <pose>22.0000 0.0000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur1"><!-- sol cizgiye yakin -->
+          <pose>34.0000 1.2000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur2"><!-- sag cizgiye yakin (6 m bolum) -->
+          <pose>48.6000 22.5000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur3"><!-- art arda iki: 1 -->
+          <pose>36.0000 29.8000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur4"><!-- art arda iki: 2 -->
+          <pose>32.0000 32.2000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur5"><!-- dar (3 m) bolumde -->
+          <pose>7.0000 30.4500 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur6"><!-- kose girisinde -->
+          <pose>0.0000 31.0000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+        <visual name="cukur7"><!-- genisleme bolgesinde -->
+          <pose>-5.9000 12.0000 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.3</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Araç: (0, 0), +x yönünde, kenar 0 doğrusunun başında. -->
+    <include>
+      <pose degrees="true">0 0 0.15 0 0 0</pose>
+      <uri>model://wildthumper</uri>
+      <name>wildthumper</name>
+    </include>
+  </world>
+</sdf>

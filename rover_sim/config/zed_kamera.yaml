@@ -1,0 +1,39 @@
+# Sim ZED 2i kamerası: TEK ayar yeri.
+# models/zed_ekle.py bu dosyadan şunları üretir (uretilen/ altında, elle düzenlemeyin):
+#   - uretilen/wildthumper/model.sdf : wildthumper + zed_camera_link + rgbd kamera
+#   - uretilen/zed_bridge.yaml       : gz -> ROS köprüsü (zed-ros2-wrapper v5.4.1 topic adları)
+# Değişiklik için bu dosyayı düzenleyip ./gazebo.sh'ı yeniden başlatın (imaj derlemesi gerekmez).
+# Montaj launch argümanlarıyla da ezilebilir: kamera_yukseklik:=0.30 kamera_egim:=1.2 kamera_yaw:=-2.5
+
+# base_link -> zed_camera_link (ZED'in altındaki vida deliği). base_link = wildthumper gövde merkezi.
+# Değerler GEÇİCİ: gerçek araç homografisinden (ayarlar.json kurulum.homografi + fabrika K, solvePnP) tahmin.
+# Ölçüm gelince değiştirin.
+montaj:
+  ileri_m: 0.15              # base_link'e göre ileri (+) [ÖLÇÜLMEDİ]
+  yan_m: 0.0                 # base_link'e göre sola (+) [ÖLÇÜLMEDİ]
+  merkez_yerden_m: 0.30      # kamera merkezinin (lens ekseni) yerden yüksekliği [homografiden tahmin]
+  egim_derece: 1.2           # aşağı eğim, + = burun aşağı [homografiden tahmin]
+  yaw_derece: -2.5           # sapma, + = sola [homografiden tahmin]
+  base_link_yerden_m: 0.096  # wildthumper base_link'inin düz zeminde yerden yüksekliği (sim TF ölçümü 0,0958 m; modelden 0,102)
+
+kamera:
+  ad: zed                    # zed-ros2-wrapper camera_name (frame ve topic öneki)
+  dugum: zed_node            # zed-ros2-wrapper node_name -> /zed/zed_node/...
+  genislik_px: 1280          # HD720 (gerçek araçtaki kamera.cozunurluk ile aynı)
+  yukseklik_px: 720
+  hfov_derece: 68.0          # ZED 2i 4 mm lens (etiket doğrulandı). fx'ten hesaplanan 67.85° ile 1° içinde olmalı.
+  # İç parametreler: fabrika kalibrasyonu /usr/local/zed/settings/SN32319221.conf, [LEFT_CAM_HD] (HD720, sol kamera,
+  # rektifiye edilmemiş). Gerçek wrapper rektifiye K yayınlar; fark küçüktür (araçta camera_info ile karşılaştırın).
+  # Bu değerler hem camera_info'ya hem render projeksiyonuna uygulanır. Bozulma (distortion) yok: rektifiye görüntü.
+  ic:
+    fx: 951.54460882029
+    fy: 952.00921796655
+    cx: 642.56146048452
+    cy: 335.32015039374
+  fps: 15                    # gerçek araç 30; sim'de GPU yükü için 15
+  taban_m: 0.12              # stereo taban (ZED 2i). Sol kamera merkezden +taban/2 solda.
+  yakin_m: 0.05              # renkli görüntü yakın kırpma
+  derinlik_min_m: 0.3        # ZED 2i derinlik aralığı
+  derinlik_max_m: 20.0
+  sag_kamera: false          # true: sağ kamera da render edilir (right/color/rect/image, aynı K), GPU yükü ~2x
+  nokta_bulutu: false        # true: point_cloud/cloud_registered köprülenir (1280x720'de ağır)
