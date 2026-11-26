@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+eeprom.bin
+*.tlog
+*.tlog.raw
+mav.parm
+rover_sim/uretilen/

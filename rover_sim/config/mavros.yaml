@@ -1,0 +1,12 @@
+# MAVROS ayarları (ArduPilot Rover). Gerçek araçla sim arasındaki TEK fark fcu_url'dir; fcu_url bu dosyada
+# DEĞİL, launch argümanıdır (sim: udp://:14555@  -> SITL'in MAVProxy çıkışı; gerçek: serial:///dev/serial/by-id/...:115200).
+# Yükleme sırası (sim.launch.py): mavros paketindeki apm_pluginlists.yaml + apm_config.yaml, sonra bu dosya.
+/**:
+  ros__parameters:
+    fcu_protocol: "v2.0"
+    tgt_system: 1            # ArduPilot SYSID_THISMAV (SITL 1; gerçek araç param dosyasında 2 -> gerçek profilde değişir)
+    tgt_component: 1
+    # MAVROS'un kendi MAVLink kimliği. ArduPilot RC override'ı yalnızca SYSID_MYGCS (MAV_GCS_SYSID) kimliğinden
+    # kabul eder (varsayılan 255); farklıysa /mavros/rc/override sessizce yok sayılır.
+    system_id: 255
+    component_id: 240

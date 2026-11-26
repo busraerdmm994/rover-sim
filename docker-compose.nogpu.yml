@@ -1,0 +1,24 @@
+# GPU'suz yedek: yazılım render (yavaş). Kullanım: COMPOSE_FILE=docker-compose.nogpu.yml ./baslat.sh
+services:
+  rover_sim:
+    build: .
+    image: rover-sim:latest
+    container_name: rover_sim
+    command: sleep infinity
+    network_mode: host
+    tty: true
+    stdin_open: true
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - LIBGL_ALWAYS_SOFTWARE=1
+      - UGV_KOK=/home/ros/UGV
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ./rover_sim:/home/ros/rover_sim
+      - ./test:/home/ros/test
+      - ${UGV_DIZINI:-~/Masaüstü/UGV}:/home/ros/UGV
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - video

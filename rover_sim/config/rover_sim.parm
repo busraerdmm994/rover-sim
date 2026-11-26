@@ -1,0 +1,14 @@
+# Simülasyondaki wildthumper rover'ı için ArduPilot Rover parametreleri.
+# YALNIZCA SİMÜLASYON. Gerçek araçta bu dosyayı kullanmayın.
+
+# Sim rover tam gazda ~1,4 m/s yapar; varsayılan 3 m/s seyir hızı ulaşılamaz.
+CRUISE_SPEED 1.0
+CRUISE_THROTTLE 72
+# Varsayılan (0) iken araç gaz kesilince serbest kayar.
+ATC_ACCEL_MAX 2
+ATC_DECEL_MAX 3
+GUID_TIMEOUT 1.0
+# RC override gönderen düğüm ölürse override 1 sn sonra bırakılır.
+RC_OVERRIDE_TIME 1.0
+# Arm ön kontrolleri kapalı (yalnız simülasyon).
+ARMING_SKIPCHK -1

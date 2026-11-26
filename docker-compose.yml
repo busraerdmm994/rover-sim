@@ -1,0 +1,32 @@
+# NVIDIA GPU ile çalışma. GPU yoksa: COMPOSE_FILE=docker-compose.nogpu.yml ./baslat.sh
+services:
+  rover_sim:
+    build: .
+    image: rover-sim:latest
+    container_name: rover_sim
+    command: sleep infinity
+    network_mode: host
+    tty: true
+    stdin_open: true
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - __GLX_VENDOR_LIBRARY_NAME=nvidia
+      - UGV_KOK=/home/ros/UGV
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ./rover_sim:/home/ros/rover_sim
+      - ./test:/home/ros/test
+      # UGV çalışma alanı (ugv_ws). Başka yerdeyse: UGV_DIZINI=/yol ./baslat.sh
+      - ${UGV_DIZINI:-~/Masaüstü/UGV}:/home/ros/UGV
+    group_add:
+      - video
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
